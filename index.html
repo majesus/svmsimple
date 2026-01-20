@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+    <!-- Iconos app -->
+    <link rel="icon" sizes="192x192" href="svmsimple.png">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#000000">
+
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+    </style>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SVM Classifier - Apple Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        ios: {
+                            bg: '#F5F5F7',
+                            card: 'rgba(255, 255, 255, 0.8)',
+                            blue: '#007AFF',
+                            red: '#FF3B30',
+                            green: '#34C759',
+                            orange: '#FF9500',
+                            purple: '#AF52DE',
+                            teal: '#5AC8FA',
+                            text: '#1D1D1F',
+                            subtext: '#86868B'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body, html {
+            height: 100%;
+            overflow: hidden;
+            background-color: #F5F5F7;
+            touch-action: none;
+        }
+
+        #app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        #canvas-wrapper {
+            flex-grow: 1;
+            position: relative;
+            background: white;
+            border-bottom-left-radius: 2rem;
+            border-bottom-right-radius: 2rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        #controls-wrapper {
+            flex-shrink: 0;
+            padding: 1rem;
+            background: #F5F5F7;
+            z-index: 20;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+        }
+
+        .color-btn {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 2px solid transparent;
+        }
+        .color-btn:active {
+            transform: scale(0.9);
+        }
+        .color-btn.selected {
+            box-shadow: 0 0 0 2px #F5F5F7, 0 0 0 4px #007AFF;
+            transform: scale(1.1);
+        }
+
+        canvas {
+            touch-action: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        .action-btn {
+            transition: all 0.2s ease;
+        }
+        .action-btn:active {
+            transform: scale(0.96);
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <!-- Canvas Area -->
+        <div id="canvas-wrapper">
+            <canvas id="mainCanvas"></canvas>
+            
+            <div id="hint" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none text-center opacity-40 transition-opacity duration-300">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto mb-2 text-ios-subtext" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                </svg>
+                <p class="text-lg font-medium font-sans text-ios-subtext">Dibuja clases distintas</p>
+                <p class="text-sm text-ios-subtext mt-1">Usa al menos 2 colores</p>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div id="controls-wrapper">
+            <div class="glass-panel p-4 max-w-lg mx-auto w-full">
+                
+                <div class="flex justify-between items-center mb-3 px-1">
+                    <h1 class="text-sm font-semibold text-ios-text">Support Vector Machine</h1>
+                    <div class="text-xs font-medium text-ios-subtext">
+                        <span id="pointCount">0</span> Datos
+                    </div>
+                </div>
+
+                <!-- Color Selection (Classes) -->
+                <div class="flex justify-between items-center mb-4 bg-white/40 rounded-xl p-2">
+                    <div class="flex space-x-4 mx-auto">
+                        <button onclick="setColor('#007AFF')" class="color-btn w-8 h-8 rounded-full bg-ios-blue selected" data-color="#007AFF"></button>
+                        <button onclick="setColor('#FF3B30')" class="color-btn w-8 h-8 rounded-full bg-ios-red" data-color="#FF3B30"></button>
+                        <button onclick="setColor('#34C759')" class="color-btn w-8 h-8 rounded-full bg-ios-green" data-color="#34C759"></button>
+                        <button onclick="setColor('#FF9500')" class="color-btn w-8 h-8 rounded-full bg-ios-orange" data-color="#FF9500"></button>
+                        <button onclick="setColor('#AF52DE')" class="color-btn w-8 h-8 rounded-full bg-ios-purple" data-color="#AF52DE"></button>
+                    </div>
+                </div>
+
+                <!-- Sigma Slider -->
+                <div class="mb-4 px-1 flex items-center space-x-3">
+                    <span class="text-xs font-bold text-ios-subtext whitespace-nowrap">SIGMA (RADIO)</span>
+                    <input type="range" id="sigmaSlider" min="0.5" max="5.0" step="0.1" value="1.5" 
+                        class="w-full h-1 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-ios-text">
+                    <span id="sigmaDisplay" class="text-sm font-bold text-ios-text w-8 text-center">1.5</span>
+                </div>
+
+                <!-- Actions -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="resetApp()" class="action-btn h-11 rounded-xl text-ios-red font-medium bg-white border border-gray-100 shadow-sm">
+                        Limpiar
+                    </button>
+                    <button onclick="trainSVM()" class="action-btn h-11 rounded-xl text-white font-semibold bg-ios-text shadow-lg shadow-gray-400/20 flex justify-center items-center">
+                        <span id="trainBtnText">Entrenar SVM</span>
+                        <svg id="loadingIcon" class="hidden animate-spin ml-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. SVM Implementation (Simplified SMO) ---
+        // Implementación minimalista de SVM para uso en el navegador
+        
+        class BinarySVM {
+            constructor() {
+                this.alpha = [];
+                this.b = 0;
+                this.data = [];
+                this.labels = []; // -1 or 1
+                this.sigma = 1.0; // RBF Kernel width
+            }
+
+            kernel(x1, x2) {
+                // RBF Kernel: exp(-||x1-x2||^2 / 2*sigma^2)
+                let dist = (x1[0]-x2[0])**2 + (x1[1]-x2[1])**2;
+                // Usamos un factor ajustado para que el slider sea intuitivo en coordenadas normalizadas
+                // sigmaSlider value 1.0 translates to roughly 0.1 in normalized space
+                let s = this.sigma * 0.1; 
+                return Math.exp(-dist / (2 * s * s));
+            }
+
+            predictScore(x) {
+                let margin = this.b;
+                for(let i=0; i<this.data.length; i++) {
+                    if(this.alpha[i] > 1e-4) {
+                        margin += this.alpha[i] * this.labels[i] * this.kernel(this.data[i], x);
+                    }
+                }
+                return margin;
+            }
+
+            // Algoritmo de entrenamiento SMO simplificado
+            train(data, labels, sigma) {
+                this.data = data;
+                this.labels = labels;
+                this.sigma = sigma;
+                const N = data.length;
+                const C = 1.0; // Regularization parameter
+                const tol = 1e-4; // Tolerance
+                const maxPasses = 5; 
+
+                this.alpha = new Array(N).fill(0);
+                this.b = 0;
+
+                let passes = 0;
+                let iter = 0;
+                
+                // Limitamos iteraciones para evitar congelar el navegador
+                while(passes < maxPasses && iter < 2000) {
+                    let numChangedAlphas = 0;
+                    for(let i=0; i<N; i++) {
+                        let Ei = this.predictScore(this.data[i]) - this.labels[i];
+                        
+                        if ((this.labels[i]*Ei < -tol && this.alpha[i] < C) || 
+                            (this.labels[i]*Ei > tol && this.alpha[i] > 0)) {
+                            
+                            // Selección heurística aleatoria de j
+                            let j = i;
+                            while(j === i) j = Math.floor(Math.random() * N);
+
+                            let Ej = this.predictScore(this.data[j]) - this.labels[j];
+
+                            let ai_old = this.alpha[i];
+                            let aj_old = this.alpha[j];
+
+                            let L, H;
+                            if (this.labels[i] !== this.labels[j]) {
+                                L = Math.max(0, this.alpha[j] - this.alpha[i]);
+                                H = Math.min(C, C + this.alpha[j] - this.alpha[i]);
+                            } else {
+                                L = Math.max(0, this.alpha[i] + this.alpha[j] - C);
+                                H = Math.min(C, this.alpha[i] + this.alpha[j]);
+                            }
+
+                            if (L === H) continue;
+
+                            let eta = 2 * this.kernel(this.data[i], this.data[j]) - 
+                                      this.kernel(this.data[i], this.data[i]) - 
+                                      this.kernel(this.data[j], this.data[j]);
+                            
+                            if (eta >= 0) continue;
+
+                            this.alpha[j] -= (this.labels[j] * (Ei - Ej)) / eta;
+                            this.alpha[j] = Math.max(L, Math.min(H, this.alpha[j]));
+
+                            if (Math.abs(this.alpha[j] - aj_old) < 1e-5) continue;
+
+                            this.alpha[i] += this.labels[i] * this.labels[j] * (aj_old - this.alpha[j]);
+
+                            let b1 = this.b - Ei - this.labels[i]*(this.alpha[i]-ai_old)*this.kernel(this.data[i],this.data[i]) - 
+                                     this.labels[j]*(this.alpha[j]-aj_old)*this.kernel(this.data[i],this.data[j]);
+                            let b2 = this.b - Ej - this.labels[i]*(this.alpha[i]-ai_old)*this.kernel(this.data[i],this.data[j]) - 
+                                     this.labels[j]*(this.alpha[j]-aj_old)*this.kernel(this.data[j],this.data[j]);
+
+                            if (this.alpha[i] > 0 && this.alpha[i] < C) this.b = b1;
+                            else if (this.alpha[j] > 0 && this.alpha[j] < C) this.b = b2;
+                            else this.b = (b1 + b2) / 2;
+
+                            numChangedAlphas++;
+                        }
+                    }
+                    if (numChangedAlphas === 0) passes++;
+                    else passes = 0;
+                    iter++;
+                }
+            }
+        }
+
+        // Multi-Class wrapper (One-vs-All)
+        class MultiSVM {
+            constructor() {
+                this.classifiers = {}; // Maps color string to BinarySVM
+                this.colors = [];
+            }
+
+            train(points, sigma) {
+                // 1. Identify unique colors
+                const uniqueColors = [...new Set(points.map(p => p.color))];
+                this.colors = uniqueColors;
+                this.classifiers = {};
+
+                if (uniqueColors.length < 2) return false;
+
+                // 2. Train One-vs-Rest for each color
+                uniqueColors.forEach(targetColor => {
+                    const data = [];
+                    const labels = [];
+                    
+                    points.forEach(p => {
+                        // Normalize coordinates to 0-1 range for numerical stability
+                        data.push([p.nx, p.ny]); 
+                        labels.push(p.color === targetColor ? 1 : -1);
+                    });
+
+                    const svm = new BinarySVM();
+                    svm.train(data, labels, sigma);
+                    this.classifiers[targetColor] = svm;
+                });
+                return true;
+            }
+
+            predict(nx, ny) {
+                // Ask all classifiers
+                let maxScore = -Infinity;
+                let winningColor = null;
+
+                for (let color of this.colors) {
+                    const svm = this.classifiers[color];
+                    const score = svm.predictScore([nx, ny]);
+                    if (score > maxScore) {
+                        maxScore = score;
+                        winningColor = color;
+                    }
+                }
+                return winningColor;
+            }
+        }
+
+        // --- 2. Application State ---
+        
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        
+        let points = [];
+        let multiSVM = new MultiSVM();
+        let isTrained = false;
+        let currentColor = '#007AFF';
+        let sigma = 1.5;
+        let dpr = window.devicePixelRatio || 1;
+
+        // --- 3. UI Logic ---
+
+        function resizeCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        setTimeout(resizeCanvas, 50);
+
+        function hexToRgb(hex) {
+            // ... (same as before)
+            var shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
+            hex = hex.replace(shorthandRegex, (m, r, g, b) => r + r + g + g + b + b);
+            var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : { r: 128, g: 128, b: 128 };
+        }
+
+        function setColor(color) {
+            currentColor = color;
+            document.querySelectorAll('.color-btn').forEach(btn => {
+                if(btn.dataset.color.toLowerCase() === color.toLowerCase()) {
+                    btn.classList.add('selected');
+                    btn.style.borderColor = color;
+                } else {
+                    btn.classList.remove('selected');
+                    btn.style.borderColor = 'transparent';
+                }
+            });
+        }
+
+        function addPoint(x, y) {
+            // Store normalized coordinates (nx, ny) for the SVM
+            const rect = canvasWrapper.getBoundingClientRect();
+            points.push({
+                x: x,
+                y: y,
+                nx: x / rect.width, // 0.0 to 1.0
+                ny: y / rect.height,
+                color: currentColor
+            });
+            
+            document.getElementById('hint').style.opacity = '0';
+            document.getElementById('pointCount').innerText = points.length;
+            
+            // If we are already trained, maybe invalidate?
+            // For now, let's keep drawing dots on top.
+            // If user wants to update model, they click "Train" again.
+            if (!isTrained) draw();
+            else {
+                // Draw just this point to save perf
+                drawPoint(points[points.length-1]);
+            }
+        }
+
+        // Canvas Events
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            addPoint(e.clientX - rect.left, e.clientY - rect.top);
+        });
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); 
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            addPoint(touch.clientX - rect.left, touch.clientY - rect.top);
+        }, { passive: false });
+
+        // Slider
+        const sigmaSlider = document.getElementById('sigmaSlider');
+        sigmaSlider.addEventListener('input', (e) => {
+            sigma = parseFloat(e.target.value);
+            document.getElementById('sigmaDisplay').innerText = sigma.toFixed(1);
+        });
+
+        function resetApp() {
+            points = [];
+            multiSVM = new MultiSVM();
+            isTrained = false;
+            document.getElementById('hint').style.opacity = '0.4';
+            document.getElementById('pointCount').innerText = '0';
+            draw();
+        }
+
+        // --- 4. Main Logic ---
+
+        async function trainSVM() {
+            if (points.length < 2) {
+                alert("Necesitas al menos 2 puntos para entrenar.");
+                return;
+            }
+
+            const uniqueColors = [...new Set(points.map(p => p.color))];
+            if (uniqueColors.length < 2) {
+                alert("Necesitas al menos 2 clases (colores) diferentes para clasificar.");
+                return;
+            }
+
+            // UI Feedback
+            const btnText = document.getElementById('trainBtnText');
+            const loader = document.getElementById('loadingIcon');
+            btnText.innerText = "Entrenando...";
+            loader.classList.remove('hidden');
+
+            // Allow UI to update before blocking thread
+            setTimeout(() => {
+                const success = multiSVM.train(points, sigma);
+                
+                if(success) {
+                    isTrained = true;
+                    draw();
+                }
+
+                // Reset UI
+                btnText.innerText = "Entrenar SVM";
+                loader.classList.add('hidden');
+            }, 50);
+        }
+
+        // --- 5. Drawing ---
+
+        function draw() {
+            const width = canvas.width / dpr;
+            const height = canvas.height / dpr;
+
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+
+            // 1. Draw Decision Boundaries (Background)
+            if (isTrained) {
+                drawRegions(width, height);
+            }
+
+            // 2. Draw Points
+            for (let p of points) {
+                drawPoint(p);
+            }
+        }
+
+        function drawPoint(p) {
+            const radius = 6;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            
+            // Support Vector Highlight (Visual flair only, hard to detect strict SVs in simplified code)
+            // Just adding a shadow
+            ctx.shadowColor = 'rgba(0,0,0,0.1)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 2;
+            ctx.stroke();
+            ctx.shadowColor = 'transparent';
+        }
+
+        function drawRegions(width, height) {
+            // Resolution optimization
+            // 4x4 or 5x5 blocks are fine for soft gradients
+            const blockSize = 5; 
+            const rect = canvasWrapper.getBoundingClientRect();
+            const wNorm = rect.width;
+            const hNorm = rect.height;
+
+            for (let x = 0; x < width; x += blockSize) {
+                for (let y = 0; y < height; y += blockSize) {
+                    // Center of the block
+                    const cx = x + blockSize/2;
+                    const cy = y + blockSize/2;
+                    
+                    // Normalize
+                    const nx = cx / wNorm;
+                    const ny = cy / hNorm;
+
+                    const predictedColor = multiSVM.predict(nx, ny);
+
+                    if (predictedColor) {
+                        const rgb = hexToRgb(predictedColor);
+                        ctx.fillStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.15)`;
+                        ctx.fillRect(x, y, blockSize, blockSize);
+                    }
+                }
+            }
+        }
+
+        // Init
+        setColor('#007AFF');
+
+    </script>
+</body>
+</html>
